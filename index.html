@@ -3,21 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Penjadwalan Kelas SMAN 1 Dramaga</title>
+    <title>Penjadwalan Kelas SMAN 1 Dramaga (Supabase)</title>
     <!-- Memuat Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Supabase Client Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        /* Menggunakan font Inter */
-        body {
-            font-family: 'Inter', sans-serif;
+        body { font-family: 'Inter', sans-serif; }
+        .hidden { display: none; }
+        .view-section { transition: opacity 0.3s ease-in-out; }
+        /* Style untuk Loading */
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #4A90E2;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
         }
-        /* Kelas utilitas untuk menyembunyikan elemen */
-        .hidden {
-            display: none;
-        }
-        /* Menambahkan sedikit transisi untuk perpindahan */
-        .view-section {
-            transition: opacity 0.3s ease-in-out;
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
     </style>
 </head>
@@ -42,8 +47,9 @@
                         <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
                         <input type="password" id="password" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Password" required>
                     </div>
-                    <button type="submit" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-blue-700 transition duration-300">
-                        Login
+                    <button type="submit" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-blue-700 transition duration-300 flex items-center justify-center gap-2">
+                        <span id="loginText">Login</span>
+                        <div id="loginSpinner" class="loading-spinner hidden"></div>
                     </button>
                     <p id="loginError" class="text-red-500 text-sm mt-4 text-center hidden"></p>
                 </form>
@@ -70,120 +76,81 @@
                 </div>
             </header>
 
-            <!-- Menu Navigasi -->
+            <!-- Menu Navigasi (Sama seperti sebelumnya) -->
             <nav class="bg-white shadow-md p-4 sticky top-0 z-10">
                 <div class="container mx-auto flex flex-wrap justify-center gap-2">
-                    <button data-view="jadwalMingguanView" class="nav-btn bg-blue-500 text-white py-2 px-4 rounded-lg hover:bg-blue-600 transition duration-300">Jadwal Mingguan</button>
-                    <button data-view="jadwalHarianView" class="nav-btn bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300">Jadwal Harian</button>
-                    <button data-view="cariJadwalView" class="nav-btn bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300">Cari Jadwal</button>
+                    <button data-view="jadwalMingguanView" class="nav-btn bg-blue-500 text-white py-2 px-4 rounded-lg hover:bg-blue-600 transition duration-300">JADWAL MINGGUAN</button>
+                    <button data-view="jadwalHarianView" class="nav-btn bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300">JADWAL HARIAN</button>
+                    <button data-view="cariJadwalView" class="nav-btn bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300">CARI JADWAL</button>
                     <button data-view="notifikasiView" id="notifikasiBtn" class="nav-btn bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300 relative">
-                        Notifikasi
+                        NOTIFIKASI
                         <span id="notifBadge" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center hidden">0</span>
                     </button>
-                    <button data-view="kelolaJadwalView" id="kelolaJadwalBtn" class="nav-btn bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition duration-300 hidden">Kelola Jadwal</button>
+                    <button data-view="kelolaJadwalView" id="kelolaJadwalBtn" class="nav-btn bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition duration-300 hidden">KELOLA JADWAL</button>
                 </div>
             </nav>
 
             <!-- Kontainer untuk Konten (View) -->
             <main id="contentContainer" class="container mx-auto p-4 sm:p-6">
+                <!-- Konten akan dimuat di sini -->
+                <!-- Tampilan loading global -->
+                <div id="globalLoading" class="hidden items-center justify-center p-10">
+                    <div class="loading-spinner"></div>
+                    <span class="ml-3 text-gray-600">Memuat data...</span>
+                </div>
 
                 <!-- 1. View: Jadwal Mingguan -->
                 <section id="jadwalMingguanView" class="view-section">
+                    <!-- Strukturnya sama, tapi <tbody> akan diisi secara async -->
                     <h2 class="text-2xl font-bold mb-6 text-gray-700">Jadwal Mingguan</h2>
                     <div class="space-y-8">
-                        <!-- Looping Hari (Senin - Jumat) -->
+                        <!-- Senin -->
                         <div id="seninContainer">
                             <h3 class="text-xl font-semibold mb-3 text-blue-600">Senin</h3>
                             <div class="overflow-x-auto bg-white rounded-lg shadow-md">
                                 <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="senin-body" class="bg-white divide-y divide-gray-200">
-                                        <!-- Data jadwal dimuat di sini -->
-                                    </tbody>
+                                    <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th></tr></thead>
+                                    <tbody id="senin-body" class="bg-white divide-y divide-gray-200"></tbody>
                                 </table>
                             </div>
                         </div>
+                        <!-- Selasa -->
                         <div id="selasaContainer">
                             <h3 class="text-xl font-semibold mb-3 text-blue-600">Selasa</h3>
                             <div class="overflow-x-auto bg-white rounded-lg shadow-md">
                                 <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="selasa-body" class="bg-white divide-y divide-gray-200">
-                                        <!-- Data jadwal dimuat di sini -->
-                                    </tbody>
+                                    <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th></tr></thead>
+                                    <tbody id="selasa-body" class="bg-white divide-y divide-gray-200"></tbody>
                                 </table>
                             </div>
                         </div>
+                        <!-- Rabu -->
                         <div id="rabuContainer">
                             <h3 class="text-xl font-semibold mb-3 text-blue-600">Rabu</h3>
                             <div class="overflow-x-auto bg-white rounded-lg shadow-md">
                                 <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="rabu-body" class="bg-white divide-y divide-gray-200">
-                                        <!-- Data jadwal dimuat di sini -->
-                                    </tbody>
+                                    <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th></tr></thead>
+                                    <tbody id="rabu-body" class="bg-white divide-y divide-gray-200"></tbody>
                                 </table>
                             </div>
                         </div>
+                        <!-- Kamis -->
                         <div id="kamisContainer">
                             <h3 class="text-xl font-semibold mb-3 text-blue-600">Kamis</h3>
                             <div class="overflow-x-auto bg-white rounded-lg shadow-md">
                                 <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="kamis-body" class="bg-white divide-y divide-gray-200">
-                                        <!-- Data jadwal dimuat di sini -->
-                                    </tbody>
+                                    <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th></tr></thead>
+                                    <tbody id="kamis-body" class="bg-white divide-y divide-gray-200"></tbody>
                                 </table>
                             </div>
                         </div>
+                        <!-- Jumat -->
                         <div id="jumatContainer">
                             <h3 class="text-xl font-semibold mb-3 text-blue-600">Jum'at</h3>
                             <div class="overflow-x-auto bg-white rounded-lg shadow-md">
                                 <table class="min-w-full divide-y divide-gray-200">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="jumat-body" class="bg-white divide-y divide-gray-200">
-                                        <!-- Data jadwal dimuat di sini -->
-                                    </tbody>
+                                    <thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jam</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mata Pelajaran</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guru</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider action-col hidden">Aksi</th></tr></thead>
+                                    <tbody id="jumat-body" class="bg-white divide-y divide-gray-200"></tbody>
                                 </table>
                             </div>
                         </div>
@@ -203,10 +170,7 @@
                             <option value="Jumat">Jum'at</option>
                         </select>
                     </div>
-                    
-                    <div id="jadwalHarianContainer" class="mt-6 space-y-4">
-                        <!-- Hasil jadwal harian akan ditampilkan di sini sebagai kartu -->
-                    </div>
+                    <div id="jadwalHarianContainer" class="mt-6 space-y-4"></div>
                 </section>
 
                 <!-- 3. View: Cari Jadwal -->
@@ -216,18 +180,13 @@
                         <label for="searchInput" class="block text-sm font-medium text-gray-700 mb-1">Cari berdasarkan Mata Pelajaran, Guru, atau Kelas:</label>
                         <input type="text" id="searchInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ketik pencarian...">
                     </div>
-                    
-                    <div id="searchResultsContainer" class="mt-6 space-y-4">
-                        <!-- Hasil pencarian akan ditampilkan di sini -->
-                    </div>
+                    <div id="searchResultsContainer" class="mt-6 space-y-4"></div>
                 </section>
 
                 <!-- 4. View: Notifikasi -->
                 <section id="notifikasiView" class="view-section hidden">
                     <h2 class="text-2xl font-bold mb-6 text-gray-700">Notifikasi Perubahan Jadwal</h2>
-                    <div id="notifikasiContainer" class="space-y-3 bg-white p-6 rounded-lg shadow-md max-w-2xl">
-                        <!-- Notifikasi dimuat di sini -->
-                    </div>
+                    <div id="notifikasiContainer" class="space-y-3 bg-white p-6 rounded-lg shadow-md max-w-2xl"></div>
                 </section>
 
                 <!-- 5. View: Kelola Jadwal (Admin/Guru) -->
@@ -268,8 +227,9 @@
                         </div>
 
                         <div class="flex gap-4 pt-4">
-                            <button type="submit" class="bg-blue-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-blue-700 transition duration-300">
-                                Simpan
+                            <button type="submit" class="bg-blue-600 text-white py-2 px-6 rounded-lg font-semibold hover:bg-blue-700 transition duration-300 flex items-center justify-center gap-2">
+                                <span id="saveText">Simpan</span>
+                                <div id="saveSpinner" class="loading-spinner hidden"></div>
                             </button>
                             <button type="button" id="cancelEditBtn" class="bg-gray-400 text-white py-2 px-6 rounded-lg font-semibold hover:bg-gray-500 transition duration-300 hidden">
                                 Batal
@@ -285,16 +245,70 @@
 
     <script type="module">
         // ======================================================
-        // INISIALISASI APLIKASI
+        // INISIALISASI SUPABASE
         // ======================================================
 
-        // Kunci LocalStorage
-        const DB_KEYS = {
-            USERS: 'smanda_users',
-            SCHEDULES: 'smanda_schedules',
-            NOTIFICATIONS: 'smanda_notifications',
-            CURRENT_USER: 'smanda_currentUser'
-        };
+        // ####################################################################################
+        // #                                                                                  #
+        // #    !!  STOP  !!  ANDA HARUS MENGEDIT BAGIAN INI  !!                              #
+        // #                                                                                  #
+        // #    Error "Supabase credentials not set" MUNCUL KARENA 2 BARIS DI BAWAH INI       #
+        // #    MASIH BERISI TEKS CONTOH (PLACEHOLDER).                                       #
+        // #                                                                                  #
+        // #    Buka file 'panduan-supabase.md' (Langkah 3) untuk mendapatkan                  #
+        // #    URL dan KUNCI ANNON Anda dari dashboard Supabase.                              #
+        // #                                                                                  #
+        // #    GANTI 'https://URL-ANDA-DARI-PANDUAN.supabase.co' DAN 'KUNCI-ANON-ANDA-DARI-PANDUAN'     #
+        // #    DENGAN KUNCI ASLI MILIK ANDA.                                                 #
+        // #                                                                                  #
+        // ####################################################################################
+        
+        const SUPABASE_URL = 'https://rljgkyunmwwgasujyjor.supabase.co'; // GANTI INI
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsamdreXVubXd3Z2FzdWp5am9yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM2MzE0ODEsImV4cCI6MjA3OTIwNzQ4MX0.ug-funoq6f7zCpGwKo4l09bL2K05PuSid43JNkSFDNE'; // GANTI INI
+        
+        // ======================================================
+        // Cek Kredensial (Jangan edit di bawah ini)
+        // ======================================================
+
+        // Cek jika variabel belum diisi
+        const placeholderUrlStrings = [
+            'GANTI_INI_DENGAN_URL_SUPABASE_ANDA', 'PASTE_YOUR_URL_HERE', 'MASUKKAN_URL_SUPABASE_ANDA_DISINI',
+            'https://URL-PROYEK-SUPABASE-ANDA.supabase.co', 'ISI_URL_SUPABASE_ANDA_DISINI',
+            'https://URL-ANDA-DARI-PANDUAN.supabase.co' // Placeholder baru
+        ];
+        const placeholderKeyStrings = [
+            'GANTI_INI_DENGAN_ANON_KEY_ANDA', 'PASTE_YOUR_ANON_KEY_HERE', 'MASUKKAN_ANON_KEY_ANDA_DISINI',
+            'KUNCI_ANON_PUBLIK_ANDA_YANG_PANJANG', 'ISI_KUNCI_SUPABASE_ANDA_DISINI',
+            'KUNCI-ANON-ANDA-DARI-PANDUAN' // Placeholder baru
+        ];
+
+        if (placeholderUrlStrings.includes(SUPABASE_URL) || placeholderKeyStrings.includes(SUPABASE_KEY)) {
+            document.body.innerHTML = `
+                <div class="p-8 bg-red-100 border-l-4 border-red-500 text-red-700 max-w-2xl mx-auto mt-10 rounded-lg shadow-lg">
+                    <h2 class="font-bold text-xl mb-4">LANGKAH WAJIB: Konfigurasi Supabase</h2>
+                    <p class="font-bold text-lg">Error "Supabase credentials not set" ini BUKAN bug. Ini adalah pengingat.</p>
+                    <p class="mt-2">Anda harus menghubungkan kode ini ke database Anda.</p>
+                    <ol class="list-decimal list-inside mt-4 space-y-2">
+                        <li>Buka file <code>panduan-supabase.md</code> dan ikuti langkah 1-3 untuk mendapatkan <strong>URL</strong> dan <strong>ANON KEY</strong> Anda.</li>
+                        <li>Buka file <code>jadwal-smanda-supabase.html</code> ini di editor.</li>
+                        <li>Cari bagian <code>&lt;script type="module"&gt;</code> di bagian paling bawah (sekitar baris 650).</li>
+                        <li>Temukan baris <code>const SUPABASE_URL = '...'</code> dan <code>const SUPABASE_KEY = '...'</code>.</li>
+                        <li>Ganti placeholder itu dengan URL dan Key asli dari dashboard Supabase Anda.</li>
+                    </ol>
+                    <p class="mt-4 font-bold">Setelah Anda menggantinya, error ini akan hilang dan aplikasi akan berjalan.</p>
+                </div>`;
+            // Hentikan eksekusi skrip
+            throw new Error("Supabase credentials not set.");
+        }
+        
+        // 1. Ambil fungsi 'createClient' dari object global 'supabase' (yang didapat dari CDN)
+        const { createClient } = window.supabase; 
+        // 2. Buat client dengan nama variabel 'supabaseClient' untuk menghindari konflik
+        const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // ======================================================
+        // INISIALISASI APLIKASI
+        // ======================================================
 
         // Variabel state aplikasi
         let currentUser = null;
@@ -304,6 +318,8 @@
         const mainPage = document.getElementById('mainPage');
         const loginForm = document.getElementById('loginForm');
         const loginError = document.getElementById('loginError');
+        const loginText = document.getElementById('loginText');
+        const loginSpinner = document.getElementById('loginSpinner');
         const logoutBtn = document.getElementById('logoutBtn');
         const userInfo = document.getElementById('userInfo');
         const contentContainer = document.getElementById('contentContainer');
@@ -311,6 +327,7 @@
         const kelolaJadwalBtn = document.getElementById('kelolaJadwalBtn');
         const notifikasiBtn = document.getElementById('notifikasiBtn');
         const notifBadge = document.getElementById('notifBadge');
+        const globalLoading = document.getElementById('globalLoading');
         
         // Referensi form kelola
         const formJadwal = document.getElementById('formJadwal');
@@ -322,6 +339,8 @@
         const formGuru = document.getElementById('formGuru');
         const formKelas = document.getElementById('formKelas');
         const cancelEditBtn = document.getElementById('cancelEditBtn');
+        const saveText = document.getElementById('saveText');
+        const saveSpinner = document.getElementById('saveSpinner');
 
         // Referensi view harian
         const selectHari = document.getElementById('selectHari');
@@ -334,59 +353,37 @@
         // Referensi view notifikasi
         const notifikasiContainer = document.getElementById('notifikasiContainer');
 
-
-        // ======================================================
-        // HELPER FUNGSI (LocalStorage)
-        // ======================================================
-
-        function getFromStorage(key) {
-            return JSON.parse(localStorage.getItem(key)) || null;
-        }
-
-        function saveToStorage(key, value) {
-            localStorage.setItem(key, JSON.stringify(value));
-        }
-
         // ======================================================
         // INISIALISASI DATA AWAL (MOCK DATA)
         // ======================================================
         
-        function initializeDatabase() {
-            // Inisialisasi Pengguna
-            if (!getFromStorage(DB_KEYS.USERS)) {
-                const mockUsers = [
-                    // Akun Admin
-                    { username: 'admin1@gmail.com', password: 'admin1!', role: 'admin' },
-                    
-                    // Akun Guru
-                    { username: 'guru@ekonomi.com', password: 'GuruSMAN1DRAMAGA', role: 'guru' },
-                    { username: 'guru@informatika.com', password: 'GuruSMAN1DRAMAGA', role: 'guru' },
-                    { username: 'guru@matematika.com', password: 'GuruSMAN1DRAMAGA', role: 'guru' },
-                    { username: 'guru@biologi.com', password: 'GuruSMAN1DRAMAGA', role: 'guru' }, // Contoh tambahan
-                    
-                    // Akun Siswa (Akun Umum Sesuai Permintaan)
-                    // Dihapus agar login siswa bisa bebas
-                    // { username: 'siswa', password: '123', role: 'siswa' }
-                ];
-                saveToStorage(DB_KEYS.USERS, mockUsers);
+        async function initializeDatabase() {
+            // Fungsi ini sekarang hanya mengisi data jadwal JIKA database kosong
+            // Data pengguna (Admin/Guru) harus diisi manual di Supabase (lihat panduan)
+            
+            let { data: schedules, error } = await supabaseClient.from('schedules').select('*').limit(1);
+
+            if (error) {
+                // Jika error terjadi di sini, kemungkinan tabel tidak ada
+                throw new Error(error.message);
             }
 
-            // Inisialisasi Jadwal
-            if (!getFromStorage(DB_KEYS.SCHEDULES)) {
+            if (schedules && schedules.length === 0) {
+                // Jika tidak ada jadwal, isi dengan data mock
                 const mockSchedules = [
-                    { id: 's1', hari: 'Senin', jam: '07:00 - 08:30', mapel: 'Matematika Wajib', guru: 'Bu Indah S.Pd.', kelas: 'XII IPA 1' },
-                    { id: 's2', hari: 'Senin', jam: '08:30 - 10:00', mapel: 'Bahasa Indonesia', guru: 'Pak Budi', kelas: 'XII IPA 1' },
-                    { id: 's3', hari: 'Senin', jam: '07:00 - 08:30', mapel: 'Biologi', guru: 'Bu Retno', kelas: 'XI IPS 2' },
-                    { id: 's4', hari: 'Selasa', jam: '07:00 - 08:30', mapel: 'Fisika', guru: 'Pak Eko', kelas: 'XII IPA 1' },
-                    { id: 's5', hari: 'Selasa', jam: '08:30 - 10:00', mapel: 'Sejarah', guru: 'Pak Doni', kelas: 'XI IPS 2' },
-                    { id: 's6', hari: 'Rabu', jam: '10:15 - 11:45', mapel: 'Kimia', guru: 'Bu Indah S.Pd.', kelas: 'XII IPA 1' },
+                    // Kita tidak perlu 'id', Supabase akan membuatnya otomatis
+                    { hari: 'Senin', jam: '07:00 - 08:30', mapel: 'Matematika Wajib', guru: 'Bu Indah S.Pd.', kelas: 'XII IPA 1' },
+                    { hari: 'Senin', jam: '08:30 - 10:00', mapel: 'Bahasa Indonesia', guru: 'Pak Budi', kelas: 'XII IPA 1' },
+                    { hari: 'Senin', jam: '07:00 - 08:30', mapel: 'Biologi', guru: 'Bu Retno', kelas: 'XI IPS 2' },
+                    { hari: 'Selasa', jam: '07:00 - 08:30', mapel: 'Fisika', guru: 'Pak Eko', kelas: 'XII IPA 1' },
+                    { hari: 'Selasa', jam: '08:30 - 10:00', mapel: 'Sejarah', guru: 'Pak Doni', kelas: 'XI IPS 2' },
+                    { hari: 'Rabu', jam: '10:15 - 11:45', mapel: 'Kimia', guru: 'Bu Indah S.Pd.', kelas: 'XII IPA 1' },
                 ];
-                saveToStorage(DB_KEYS.SCHEDULES, mockSchedules);
-            }
-            
-            // Inisialisasi Notifikasi
-            if (!getFromStorage(DB_KEYS.NOTIFICATIONS)) {
-                saveToStorage(DB_KEYS.NOTIFICATIONS, []);
+                
+                const { error: insertError } = await supabaseClient.from('schedules').insert(mockSchedules);
+                if (insertError) {
+                    throw new Error(insertError.message);
+                }
             }
         }
 
@@ -395,22 +392,38 @@
         // ======================================================
 
         // Fungsi dijalankan saat DOM selesai dimuat
-        document.addEventListener('DOMContentLoaded', () => {
-            initializeDatabase();
-            checkLoginState();
-            setupEventListeners();
-        });
-
-        // Memeriksa status login dari localStorage
-        function checkLoginState() {
-            const user = getFromStorage(DB_KEYS.CURRENT_USER);
-            if (user) {
-                currentUser = user;
-                showMainPage();
-            } else {
-                showLoginPage();
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Inisialisasi data jadwal jika perlu
+            // Tambahkan try-catch di sini untuk menangkap error kredensial lebih awal
+            try {
+                await initializeDatabase();
+            } catch (error) {
+                // Error kredensial sudah ditangani oleh cek di atas,
+                // tapi ini menangkap error jika tabel tidak ada
+                if (!document.body.innerHTML.includes("LANGKAH WAJIB")) {
+                    document.body.innerHTML = `
+                    <div class="p-8 bg-red-100 border-l-4 border-red-500 text-red-700 max-w-2xl mx-auto mt-10 rounded-lg shadow-lg">
+                        <h2 class="font-bold text-xl mb-4">Error Inisialisasi Database</h2>
+                        <p>Gagal terhubung ke database Supabase. Pesan error:</p>
+                        <pre class="bg-gray-100 p-2 mt-2 rounded">${error.message}</pre>
+                        <p class="mt-4"><b>Kemungkinan Penyebab:</b></p>
+                        <ul class="list-disc list-inside mt-2">
+                            <li>URL atau Key Supabase Anda salah.</li>
+                            <li>Anda belum membuat tabel <code>schedules</code>, <code>users</code>, atau <code>notifications</code> sesuai panduan.</li>
+                            <li>Anda salah mengetik nama tabel atau kolom.</li>
+                            <li>Row Level Security (RLS) mungkin masih aktif di tabel Anda (Harus dinonaktifkan untuk panduan ini).</li>
+                        </ul>
+                    </div>`;
+                }
+                return; // Hentikan eksekusi lebih lanjut
             }
-        }
+            
+            // Pasang event listener
+            setupEventListeners();
+            
+            // Langsung tampilkan halaman login (tidak ada state login di localStorage lagi)
+            showLoginPage();
+        });
 
         // Menyiapkan semua event listener
         function setupEventListeners() {
@@ -430,15 +443,25 @@
             cancelEditBtn.addEventListener('click', resetScheduleForm);
 
             // Listener untuk jadwal harian
-            selectHari.addEventListener('change', renderDailySchedule);
+            selectHari.addEventListener('change', () => showView('jadwalHarianView'));
 
             // Listener untuk pencarian
-            searchInput.addEventListener('input', handleSearch);
+            searchInput.addEventListener('input', () => showView('cariJadwalView'));
         }
 
         // ======================================================
-        // FUNGSI TAMPILAN (VIEW)
+        // FUNGSI TAMPILAN (VIEW) & LOADING
         // ======================================================
+        
+        function showLoading(show) {
+            if (show) {
+                globalLoading.classList.remove('hidden');
+                globalLoading.classList.add('flex');
+            } else {
+                globalLoading.classList.add('hidden');
+                globalLoading.classList.remove('flex');
+            }
+        }
 
         // Menampilkan halaman login
         function showLoginPage() {
@@ -459,14 +482,16 @@
             showView('jadwalMingguanView');
         }
 
-        // Fungsi utama untuk pindah view
-        function showView(viewId) {
+        // Fungsi utama untuk pindah view (sekarang ASYNC)
+        async function showView(viewId) {
             // Sembunyikan semua view
             contentContainer.querySelectorAll('.view-section').forEach(view => {
                 view.classList.add('hidden');
             });
+            // Tampilkan loading global
+            showLoading(true);
 
-            // Atur tombol navigasi aktif
+            // Atur tombol navigasi aktif (logika ini tetap sama)
             navButtons.forEach(btn => {
                 if (btn.dataset.view === viewId) {
                     btn.classList.replace('bg-gray-500', 'bg-blue-500');
@@ -474,8 +499,6 @@
                 } else {
                     btn.classList.replace('bg-blue-500', 'bg-gray-500');
                     btn.classList.replace('hover:bg-blue-600', 'hover:bg-gray-600');
-                    
-                    // Khusus tombol kelola (warna beda)
                     if(btn.id === 'kelolaJadwalBtn') {
                         btn.classList.replace('bg-blue-500', 'bg-green-600');
                         btn.classList.replace('hover:bg-blue-600', 'hover:bg-green-700');
@@ -489,28 +512,36 @@
                 activeView.classList.remove('hidden');
             }
 
-            // Panggil fungsi render spesifik untuk tiap view
-            switch (viewId) {
-                case 'jadwalMingguanView':
-                    renderWeeklySchedule();
-                    break;
-                case 'jadwalHarianView':
-                    renderDailySchedule(); // Sudah ada listener 'change', panggil sekali untuk inisialisasi
-                    break;
-                case 'cariJadwalView':
-                    handleSearch(); // Panggil sekali untuk inisialisasi (tampilkan semua)
-                    break;
-                case 'notifikasiView':
-                    renderNotifications();
-                    break;
-                case 'kelolaJadwalView':
-                    resetScheduleForm();
-                    break;
+            // Panggil fungsi render spesifik (sekarang pakai await)
+            try {
+                switch (viewId) {
+                    case 'jadwalMingguanView':
+                        await renderWeeklySchedule();
+                        break;
+                    case 'jadwalHarianView':
+                        await renderDailySchedule();
+                        break;
+                    case 'cariJadwalView':
+                        await handleSearch();
+                        break;
+                    case 'notifikasiView':
+                        await renderNotifications();
+                        break;
+                    case 'kelolaJadwalView':
+                        resetScheduleForm();
+                        break;
+                }
+            } catch (error) {
+                console.error("Error rendering view:", error);
+                alert("Terjadi kesalahan saat memuat data: " + error.message);
+            } finally {
+                // Sembunyikan loading global
+                showLoading(false);
             }
         }
 
-        // Mengatur UI berdasarkan role (Admin/Guru vs Siswa)
-        function setupUIForRole() {
+        // Mengatur UI berdasarkan role (sekarang juga mengambil notif badge)
+        async function setupUIForRole() {
             if (!currentUser) return;
 
             userInfo.textContent = `Login sebagai: ${currentUser.username} (${currentUser.role})`;
@@ -526,63 +557,81 @@
             }
             
             // Update notifikasi saat setup
-            updateNotifBadge();
+            await updateNotifBadge();
         }
 
         // ======================================================
-        // FUNGSI AUTENTIKASI (LOGIN/LOGOUT)
+        // FUNGSI AUTENTIKASI (LOGIN/LOGOUT) - DIPERBARUI
         // ======================================================
 
-        function handleLogin(e) {
+        async function handleLogin(e) {
             e.preventDefault();
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
-            currentUser = null; // Reset dulu
+            currentUser = null;
 
-            const users = getFromStorage(DB_KEYS.USERS);
-            
-            // Cek apakah username yang dimasukkan adalah Admin atau Guru
-            const accountToCheck = users.find(u => u.username === username && (u.role === 'admin' || u.role === 'guru'));
+            loginText.classList.add('hidden');
+            loginSpinner.classList.remove('hidden');
+            loginError.classList.add('hidden');
 
-            if (accountToCheck) {
-                // KASUS 1: User mencoba login sebagai Admin / Guru
-                if (accountToCheck.password === password) {
-                    // Password benar
-                    currentUser = { username: accountToCheck.username, role: accountToCheck.role };
-                    loginError.classList.add('hidden');
+            try {
+                // Cek apakah username yang dimasukkan adalah Admin atau Guru di database
+                let { data: accountToCheck, error } = await supabaseClient
+                    .from('users')
+                    .select('*')
+                    .eq('username', username)
+                    .in('role', ['admin', 'guru'])
+                    .single(); // .single() akan error jika > 1, tapi 'username' kita set unique
+
+                if (accountToCheck) {
+                    // KASUS 1: User mencoba login sebagai Admin / Guru
+                    if (accountToCheck.password === password) {
+                        // Password benar
+                        currentUser = { username: accountToCheck.username, role: accountToCheck.role };
+                    } else {
+                        // Password salah
+                        loginError.textContent = 'Password salah untuk akun Admin/Guru.';
+                        loginError.classList.remove('hidden');
+                    }
+                } else if (error && error.code !== 'PGRST116') { 
+                    // PGRST116 = not found, itu normal.
+                    // Jika ada error lain (misal: koneksi), tampilkan
+                    throw error;
                 } else {
-                    // Password salah
-                    loginError.textContent = 'Password salah untuk akun Admin/Guru.';
-                    loginError.classList.remove('hidden');
+                    // KASUS 2: User BUKAN Admin / Guru -> dianggap Siswa (Login Bebas)
+                    currentUser = { username: username, role: 'siswa' };
                 }
-            } else {
-                // KASUS 2: User BUKAN Admin / Guru -> dianggap Siswa (Login Bebas)
-                // Username/email apapun, password apapun, akan login sebagai siswa
-                currentUser = { username: username, role: 'siswa' };
-                loginError.classList.add('hidden');
-            }
 
-            // Jika login berhasil (currentUser ada isinya)
-            if (currentUser) {
-                saveToStorage(DB_KEYS.CURRENT_USER, currentUser);
-                showMainPage();
-                loginForm.reset();
+                // Jika login berhasil (currentUser ada isinya)
+                if (currentUser) {
+                    showMainPage();
+                    loginForm.reset();
+                }
+
+            } catch (error) {
+                console.error("Login error:", error);
+                loginError.textContent = 'Gagal terhubung ke database. ' + error.message;
+                loginError.classList.remove('hidden');
+            } finally {
+                loginText.classList.remove('hidden');
+                loginSpinner.classList.add('hidden');
             }
         }
 
         function handleLogout() {
-            localStorage.removeItem(DB_KEYS.CURRENT_USER);
             currentUser = null;
             showLoginPage();
         }
 
         // ======================================================
-        // FUNGSI RENDER JADWAL
+        // FUNGSI RENDER JADWAL - DIPERBARUI
         // ======================================================
 
         // Render Jadwal Mingguan (Tabel)
-        function renderWeeklySchedule() {
-            const schedules = getFromStorage(DB_KEYS.SCHEDULES) || [];
+        async function renderWeeklySchedule() {
+            let { data: schedules, error } = await supabaseClient.from('schedules').select('*').order('id');
+            if (error) throw error;
+
             const days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat'];
             const isManager = currentUser.role === 'admin' || currentUser.role === 'guru';
 
@@ -594,7 +643,7 @@
             // Isi tabel
             schedules.forEach(item => {
                 const dayBody = document.getElementById(`${item.hari.toLowerCase()}-body`);
-                if (!dayBody) return; // Jika hari tidak valid (cth: Sabtu)
+                if (!dayBody) return;
 
                 const row = document.createElement('tr');
                 row.className = 'hover:bg-gray-50';
@@ -627,10 +676,15 @@
         }
 
         // Render Jadwal Harian (Kartu)
-        function renderDailySchedule() {
+        async function renderDailySchedule() {
             const selectedDay = selectHari.value;
-            const schedules = getFromStorage(DB_KEYS.SCHEDULES) || [];
-            const daySchedules = schedules.filter(item => item.hari === selectedDay);
+            
+            let { data: daySchedules, error } = await supabaseClient
+                .from('schedules')
+                .select('*')
+                .eq('hari', selectedDay)
+                .order('id');
+            if (error) throw error;
 
             jadwalHarianContainer.innerHTML = ''; // Kosongkan kontainer
 
@@ -653,10 +707,9 @@
         }
 
         // ======================================================
-        // FUNGSI CRUD (Create, Read, Update, Delete) JADWAL
+        // FUNGSI CRUD JADWAL - DIPERBARUI
         // ======================================================
 
-        // Menambahkan listener ke tombol Edit/Delete
         function addScheduleActionListeners() {
             document.querySelectorAll('.edit-btn').forEach(btn => {
                 btn.addEventListener('click', handleEditClick);
@@ -666,13 +719,13 @@
             });
         }
 
-        // Saat tombol "Simpan" di form diklik
-        function handleSubmitSchedule(e) {
+        async function handleSubmitSchedule(e) {
             e.preventDefault();
             
-            const schedules = getFromStorage(DB_KEYS.SCHEDULES) || [];
-            const id = editIdInput.value;
+            saveText.classList.add('hidden');
+            saveSpinner.classList.remove('hidden');
 
+            const id = editIdInput.value;
             const scheduleData = {
                 hari: formHari.value,
                 jam: formJam.value,
@@ -681,65 +734,88 @@
                 kelas: formKelas.value
             };
 
-            if (id) {
-                // Mode Edit
-                const index = schedules.findIndex(item => item.id === id);
-                if (index !== -1) {
-                    schedules[index] = { ...scheduleData, id: id };
-                    addNotification(`Jadwal "${scheduleData.mapel}" di kelas ${scheduleData.kelas} telah diperbarui.`);
+            try {
+                if (id) {
+                    // Mode Edit
+                    const { error } = await supabaseClient.from('schedules').update(scheduleData).eq('id', id);
+                    if (error) throw error;
+                    await addNotification(`Jadwal "${scheduleData.mapel}" di kelas ${scheduleData.kelas} telah diperbarui.`);
+                } else {
+                    // Mode Tambah (id akan dibuat otomatis oleh Supabase)
+                    const { error } = await supabaseClient.from('schedules').insert([scheduleData]);
+                    if (error) throw error;
+                    await addNotification(`Jadwal baru "${scheduleData.mapel}" di kelas ${scheduleData.kelas} telah ditambahkan.`);
                 }
-            } else {
-                // Mode Tambah
-                scheduleData.id = 'sched_' + Date.now(); // ID unik sederhana
-                schedules.push(scheduleData);
-                addNotification(`Jadwal baru "${scheduleData.mapel}" di kelas ${scheduleData.kelas} telah ditambahkan.`);
-            }
-
-            saveToStorage(DB_KEYS.SCHEDULES, schedules);
-            resetScheduleForm();
-            showView('jadwalMingguanView'); // Kembali ke jadwal mingguan
-        }
-
-        // Saat tombol "Edit" di tabel diklik
-        function handleEditClick(e) {
-            const id = e.target.dataset.id;
-            const schedules = getFromStorage(DB_KEYS.SCHEDULES) || [];
-            const item = schedules.find(item => item.id === id);
-
-            if (item) {
-                editIdInput.value = item.id;
-                formHari.value = item.hari;
-                formJam.value = item.jam;
-                formMapel.value = item.mapel;
-                formGuru.value = item.guru;
-                formKelas.value = item.kelas;
                 
-                formJadwalTitle.textContent = "Edit Jadwal";
-                cancelEditBtn.classList.remove('hidden');
-                showView('kelolaJadwalView');
+                resetScheduleForm();
+                showView('jadwalMingguanView'); // Kembali ke jadwal mingguan
+
+            } catch (error) {
+                console.error("Save schedule error:", error);
+                alert("Gagal menyimpan jadwal: " + error.message);
+            } finally {
+                saveText.classList.remove('hidden');
+                saveSpinner.classList.add('hidden');
             }
         }
 
-        // Saat tombol "Hapus" di tabel diklik
-        function handleDeleteClick(e) {
-            // Kita tidak menggunakan confirm() sesuai permintaan.
-            // Langsung hapus (di aplikasi nyata, perlu modal konfirmasi kustom)
+        async function handleEditClick(e) {
             const id = e.target.dataset.id;
-            let schedules = getFromStorage(DB_KEYS.SCHEDULES) || [];
             
-            const itemDihapus = schedules.find(item => item.id === id);
-            
-            schedules = schedules.filter(item => item.id !== id);
-            saveToStorage(DB_KEYS.SCHEDULES, schedules);
-            
-            if (itemDihapus) {
-                 addNotification(`Jadwal "${itemDihapus.mapel}" di kelas ${itemDihapus.kelas} telah dihapus.`);
-            }
+            showLoading(true); // Tampilkan loading
+            try {
+                let { data: item, error } = await supabaseClient.from('schedules').select('*').eq('id', id).single();
+                if (error) throw error;
 
-            renderWeeklySchedule(); // Render ulang view saat ini
+                if (item) {
+                    editIdInput.value = item.id;
+                    formHari.value = item.hari;
+                    formJam.value = item.jam;
+                    formMapel.value = item.mapel;
+                    formGuru.value = item.guru;
+                    formKelas.value = item.kelas;
+                    
+                    formJadwalTitle.textContent = "Edit Jadwal";
+                    cancelEditBtn.classList.remove('hidden');
+                    
+                    // Panggil showView secara manual, bukan dari event listener
+                    // untuk menghindari render ganda
+                    await showView('kelolaJadwalView'); 
+                }
+            } catch (error) {
+                console.error("Edit click error:", error);
+                alert("Gagal mengambil data untuk diedit: " + error.message);
+            } finally {
+                showLoading(false); // Sembunyikan loading
+            }
         }
 
-        // Reset form kelola
+        async function handleDeleteClick(e) {
+            // Di aplikasi nyata, kita harus buat modal konfirmasi kustom
+            // Untuk saat ini, kita langsung hapus
+            const id = e.target.dataset.id;
+            
+            try {
+                // Ambil data dulu untuk notifikasi
+                let { data: itemDihapus, error: fetchError } = await supabaseClient.from('schedules').select('mapel, kelas').eq('id', id).single();
+                if (fetchError) throw fetchError;
+
+                // Hapus data
+                const { error: deleteError } = await supabaseClient.from('schedules').delete().eq('id', id);
+                if (deleteError) throw deleteError;
+                
+                if (itemDihapus) {
+                    await addNotification(`Jadwal "${itemDihapus.mapel}" di kelas ${itemDihapus.kelas} telah dihapus.`);
+                }
+
+                await renderWeeklySchedule(); // Render ulang view saat ini
+
+            } catch (error) {
+                console.error("Delete click error:", error);
+                alert("Gagal menghapus jadwal: " + error.message);
+            }
+        }
+
         function resetScheduleForm() {
             formJadwal.reset();
             editIdInput.value = '';
@@ -748,62 +824,72 @@
         }
 
         // ======================================================
-        // FUNGSI PENCARIAN
+        // FUNGSI PENCARIAN - DIPERBARUI
         // ======================================================
 
-        function handleSearch() {
+        async function handleSearch() {
             const query = searchInput.value.toLowerCase().trim();
-            const schedules = getFromStorage(DB_KEYS.SCHEDULES) || [];
-            
             searchResultsContainer.innerHTML = ''; // Kosongkan hasil
 
-            const results = schedules.filter(item => 
-                item.mapel.toLowerCase().includes(query) ||
-                item.guru.toLowerCase().includes(query) ||
-                item.kelas.toLowerCase().includes(query)
-            );
-
-            if (results.length === 0) {
-                searchResultsContainer.innerHTML = `<p class="text-gray-500">Tidak ada hasil ditemukan untuk "${query}".</p>`;
+            if (query === "") {
+                searchResultsContainer.innerHTML = `<p class="text-gray-500">Ketik di kotak pencarian untuk memulai.</p>`;
                 return;
             }
 
-            results.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'bg-white p-4 rounded-lg shadow-md border-l-4 border-green-500';
-                card.innerHTML = `
-                    <p class="text-sm text-gray-500 font-semibold">${item.hari}, ${item.jam}</p>
-                    <h4 class="text-lg font-bold text-gray-800">${item.mapel}</h4>
-                    <p class="text-md text-gray-600">Guru: ${item.guru}</p>
-                    <p class="text-md text-gray-600">Kelas: ${item.kelas}</p>
-                `;
-                searchResultsContainer.appendChild(card);
-            });
+            try {
+                // Gunakan .or() dan .ilike (case-insensitive)
+                let { data: results, error } = await supabaseClient
+                    .from('schedules')
+                    .select('*')
+                    .or(`mapel.ilike.%${query}%,guru.ilike.%${query}%,kelas.ilike.%${query}%`)
+                    .order('id');
+                
+                if (error) throw error;
+
+                if (results.length === 0) {
+                    searchResultsContainer.innerHTML = `<p class="text-gray-500">Tidak ada hasil ditemukan untuk "${query}".</p>`;
+                    return;
+                }
+
+                results.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white p-4 rounded-lg shadow-md border-l-4 border-green-500';
+                    card.innerHTML = `
+                        <p class="text-sm text-gray-500 font-semibold">${item.hari}, ${item.jam}</p>
+                        <h4 class="text-lg font-bold text-gray-800">${item.mapel}</h4>
+                        <p class="text-md text-gray-600">Guru: ${item.guru}</p>
+                        <p class="text-md text-gray-600">Kelas: ${item.kelas}</p>
+                    `;
+                    searchResultsContainer.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error("Search error:", error);
+                searchResultsContainer.innerHTML = `<p class="text-red-500">Gagal melakukan pencarian: ${error.message}</p>`;
+            }
         }
 
 
         // ======================================================
-        // FUNGSI NOTIFIKASI
+        // FUNGSI NOTIFIKASI - DIPERBARUI
         // ======================================================
         
-        // Menambah notifikasi baru
-        function addNotification(message) {
-            const notifications = getFromStorage(DB_KEYS.NOTIFICATIONS) || [];
-            const timestamp = new Date().toLocaleString('id-ID');
-            notifications.unshift({ text: message, time: timestamp, read: false });
-            
-            // Batasi jumlah notifikasi (misal 20 terbaru)
-            if (notifications.length > 20) {
-                notifications.pop();
-            }
-            
-            saveToStorage(DB_KEYS.NOTIFICATIONS, notifications);
-            updateNotifBadge();
+        async function addNotification(message) {
+            // `created_at` dan `read` (default false) diatur oleh database
+            const { error } = await supabaseClient.from('notifications').insert([{ text: message }]);
+            if (error) console.error("Error adding notification:", error);
+            await updateNotifBadge();
         }
 
-        // Render daftar notifikasi
-        function renderNotifications() {
-            const notifications = getFromStorage(DB_KEYS.NOTIFICATIONS) || [];
+        async function renderNotifications() {
+            let { data: notifications, error } = await supabaseClient
+                .from('notifications')
+                .select('*')
+                .order('created_at', { ascending: false }) // Tampilkan yang terbaru di atas
+                .limit(20); // Batasi 20 notif terbaru
+            
+            if (error) throw error;
+
             notifikasiContainer.innerHTML = '';
 
             if (notifications.length === 0) {
@@ -815,24 +901,27 @@
                 notifElement.className = `p-3 border-b border-gray-200 ${notif.read ? 'text-gray-500' : 'font-medium text-gray-800'}`;
                 notifElement.innerHTML = `
                     <p>${notif.text}</p>
-                    <p class="text-xs text-gray-400 mt-1">${notif.time}</p>
+                    <p class="text-xs text-gray-400 mt-1">${new Date(notif.created_at).toLocaleString('id-ID')}</p>
                 `;
                 notifikasiContainer.appendChild(notifElement);
             });
 
             // Tandai semua sebagai sudah dibaca
-            const unreadNotifications = notifications.map(n => ({...n, read: true}));
-            saveToStorage(DB_KEYS.NOTIFICATIONS, unreadNotifications);
-            updateNotifBadge();
+            await supabaseClient.from('notifications').update({ read: true }).eq('read', false);
+            await updateNotifBadge();
         }
 
-        // Update badge angka di tombol notifikasi
-        function updateNotifBadge() {
-            const notifications = getFromStorage(DB_KEYS.NOTIFICATIONS) || [];
-            const unreadCount = notifications.filter(n => !n.read).length;
+        async function updateNotifBadge() {
+            // Dapatkan jumlah notif yang belum dibaca
+            let { count, error } = await supabaseClient
+                .from('notifications')
+                .select('*', { count: 'exact', head: true }) // 'head: true' agar tidak mengambil datanya, cuma jumlahnya
+                .eq('read', false);
+            
+            if (error) console.error("Error updating badge:", error);
 
-            if (unreadCount > 0) {
-                notifBadge.textContent = unreadCount;
+            if (count > 0) {
+                notifBadge.textContent = count;
                 notifBadge.classList.remove('hidden');
             } else {
                 notifBadge.classList.add('hidden');
